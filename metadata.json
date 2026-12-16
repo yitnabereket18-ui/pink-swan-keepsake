@@ -1,0 +1,6 @@
+{
+  "name": "Pink Swan Keepsake",
+  "description": "A romantic pink swan QR key holder studio and digital keepsake experience with voice messages, shared memories, and background music.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

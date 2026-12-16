@@ -1,0 +1,211 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isCoupleAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        (
+          request.auth.token.email.lower() == 'yitnabereket18@gmail.com' ||
+          request.auth.token.email.lower() == 'bruktawitwoubshet@gmail.com'
+        );
+    }
+
+    function isValidSwanConfig(cfg) {
+      return cfg is map &&
+        cfg.keys().hasAll(['shadeId', 'claspId', 'engraving', 'qrFrameLabel', 'customTargetUrl']) &&
+        cfg.keys().hasOnly(['shadeId', 'claspId', 'engraving', 'qrFrameLabel', 'customTargetUrl']) &&
+        cfg.shadeId is string && cfg.shadeId.size() >= 1 && cfg.shadeId.size() <= 40 &&
+        cfg.claspId is string && cfg.claspId.size() >= 1 && cfg.claspId.size() <= 40 &&
+        cfg.engraving is string && cfg.engraving.size() <= 40 &&
+        cfg.qrFrameLabel is string && cfg.qrFrameLabel.size() <= 40 &&
+        cfg.customTargetUrl is string && cfg.customTargetUrl.size() <= 500;
+    }
+
+    function isValidKeepsake(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ownerEmail', 'coupleTitle',
+          'subtitle', 'loveLetter', 'anniversaryDate', 'swanConfig',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'ownerEmail', 'coupleTitle',
+          'subtitle', 'loveLetter', 'anniversaryDate', 'swanConfig',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160 &&
+        data.coupleTitle is string && data.coupleTitle.size() >= 1 && data.coupleTitle.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() <= 280 &&
+        data.loveLetter is string && data.loveLetter.size() <= 4000 &&
+        data.anniversaryDate is string && data.anniversaryDate.size() == 10 &&
+        data.anniversaryDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isValidSwanConfig(data.swanConfig) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll(['ownerUid', 'src', 'title', 'caption', 'dateLabel', 'category', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'src', 'title', 'caption', 'dateLabel', 'category', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.src is string && data.src.size() >= 1 && data.src.size() <= 600000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.caption is string && data.caption.size() <= 500 &&
+        data.dateLabel is string && data.dateLabel.size() <= 60 &&
+        data.category in ['Together', 'Celebrations', 'Portraits'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVoiceNote(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'note', 'recordedAt', 'durationSec', 'audioDataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'title', 'note', 'recordedAt', 'durationSec', 'audioDataUrl', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.note is string && data.note.size() <= 400 &&
+        data.recordedAt is string && data.recordedAt.size() <= 60 &&
+        data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 600 &&
+        data.audioDataUrl is string && data.audioDataUrl.size() >= 1 && data.audioDataUrl.size() <= 850000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDateIdea(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'category', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'title', 'category', 'note', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuizQuestion(data) {
+      return data.keys().hasAll(['ownerUid', 'question', 'options', 'correctIndex', 'revealNote', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'question', 'options', 'correctIndex', 'revealNote', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 240 &&
+        data.options is list && data.options.size() >= 2 && data.options.size() <= 4 &&
+        data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 120 &&
+        data.correctIndex is number && data.correctIndex >= 0 && data.correctIndex < data.options.size() &&
+        data.revealNote is string && data.revealNote.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    match /keepsakes/{keepsakeId} {
+      allow get: if isValidId(keepsakeId) && isCoupleAdmin();
+      allow list: if isCoupleAdmin();
+      allow create: if isValidId(keepsakeId) &&
+        isCoupleAdmin() &&
+        isValidKeepsake(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(keepsakeId) &&
+        isCoupleAdmin() &&
+        isValidKeepsake(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'coupleTitle', 'subtitle', 'loveLetter',
+          'anniversaryDate', 'swanConfig', 'updatedAt'
+        ]);
+      allow delete: if isValidId(keepsakeId) && isCoupleAdmin();
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(keepsakeId) && isValidId(memoryId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(memoryId) &&
+          isCoupleAdmin() &&
+          isValidMemory(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(memoryId) &&
+          isCoupleAdmin() &&
+          isValidMemory(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'dateLabel', 'category']);
+        allow delete: if isValidId(keepsakeId) && isValidId(memoryId) && isCoupleAdmin();
+      }
+
+      match /voiceNotes/{voiceId} {
+        allow get: if isValidId(keepsakeId) && isValidId(voiceId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(voiceId) &&
+          isCoupleAdmin() &&
+          isValidVoiceNote(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(voiceId) &&
+          isCoupleAdmin() &&
+          isValidVoiceNote(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'note']);
+        allow delete: if isValidId(keepsakeId) && isValidId(voiceId) && isCoupleAdmin();
+      }
+
+      match /dateIdeas/{ideaId} {
+        allow get: if isValidId(keepsakeId) && isValidId(ideaId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(ideaId) &&
+          isCoupleAdmin() &&
+          isValidDateIdea(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(ideaId) &&
+          isCoupleAdmin() &&
+          isValidDateIdea(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'note']);
+        allow delete: if isValidId(keepsakeId) && isValidId(ideaId) && isCoupleAdmin();
+      }
+
+      match /quizQuestions/{questionId} {
+        allow get: if isValidId(keepsakeId) && isValidId(questionId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(questionId) &&
+          isCoupleAdmin() &&
+          isValidQuizQuestion(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(questionId) &&
+          isCoupleAdmin() &&
+          isValidQuizQuestion(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['question', 'options', 'correctIndex', 'revealNote']);
+        allow delete: if isValidId(keepsakeId) && isValidId(questionId) && isCoupleAdmin();
+      }
+    }
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "Keepsake": {
+      "title": "Keepsake",
+      "description": "Primary romantic Pink Swan keepsake settings, love letter, anniversary date, and key holder customization managed by the two authorized admins.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "coupleTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "loveLetter": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "anniversaryDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "swanConfig": {
+          "type": "object",
+          "description": "Visual customization settings for the Pink Swan QR Key Holder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerEmail",
+        "coupleTitle",
+        "subtitle",
+        "loveLetter",
+        "anniversaryDate",
+        "swanConfig",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "A shared photograph memory entry belonging to a keepsake.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "src": {
+          "type": "string",
+          "maxLength": 600000
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Together", "Celebrations", "Portraits"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "src",
+        "title",
+        "caption",
+        "dateLabel",
+        "category",
+        "createdAt"
+      ]
+    },
+    "VoiceNoteItem": {
+      "title": "VoiceNoteItem",
+      "description": "A recorded or uploaded voice message stored inside the keepsake.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "recordedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "audioDataUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "note",
+        "recordedAt",
+        "durationSec",
+        "audioDataUrl",
+        "createdAt"
+      ]
+    },
+    "DateIdeaItem": {
+      "title": "DateIdeaItem",
+      "description": "A romantic date night idea displayed on the interactive spinning Date Night Idea Wheel.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "title", "category", "note", "createdAt"]
+    },
+    "QuizQuestionItem": {
+      "title": "QuizQuestionItem",
+      "description": "A custom couple trivia question for the How Well Do You Know Us quiz.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "question": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "options": {
+          "type": "array",
+          "description": "Between 2 and 4 answer choices."
+        },
+        "correctIndex": {
+          "type": "number"
+        },
+        "revealNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "question",
+        "options",
+        "correctIndex",
+        "revealNote",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/keepsakes/{keepsakeId}": {
+      "schema": { "$ref": "#/entities/Keepsake" },
+      "description": "Primary keepsake settings, love letter, and anniversary date."
+    },
+    "/keepsakes/{keepsakeId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Photograph memories inside a keepsake."
+    },
+    "/keepsakes/{keepsakeId}/voiceNotes/{voiceId}": {
+      "schema": { "$ref": "#/entities/VoiceNoteItem" },
+      "description": "Voice recordings inside a keepsake."
+    },
+    "/keepsakes/{keepsakeId}/dateIdeas/{ideaId}": {
+      "schema": { "$ref": "#/entities/DateIdeaItem" },
+      "description": "Date night wheel ideas inside a keepsake."
+    },
+    "/keepsakes/{keepsakeId}/quizQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestionItem" },
+      "description": "Couple quiz questions inside a keepsake."
+    }
+  }
+}

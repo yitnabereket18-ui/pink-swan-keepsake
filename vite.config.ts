@@ -6,9 +6,11 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/pink-swan-keepsake/',
     plugins: [
       react(),
       tailwindcss(),
+      // ...keep all the rest of your existing file exactly as it is
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

@@ -1,19 +1,25 @@
 import { useState } from 'react';
 import { Award, CheckCircle2, Heart, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
-import { QuizQuestion } from '../data/keepsakeDefaults';
+import { QuizQuestion, QuizStats } from '../data/keepsakeDefaults';
 
 interface CoupleQuizSectionProps {
   questions: QuizQuestion[];
+  quizStats: QuizStats;
   canManage: boolean;
   onAddQuestion: (q: QuizQuestion) => void;
   onDeleteQuestion: (id: string) => void;
+  onRecordQuizAttempt: (scorePct: number) => void;
+  onResetQuizStats: () => void;
 }
 
 export function CoupleQuizSection({
   questions,
+  quizStats,
   canManage,
   onAddQuestion,
   onDeleteQuestion,
+  onRecordQuizAttempt,
+  onResetQuizStats,
 }: CoupleQuizSectionProps) {
   const [mode, setMode] = useState<'play' | 'manage'>('play');
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -43,7 +49,9 @@ export function CoupleQuizSection({
 
   const handleNext = () => {
     if (currentIdx + 1 >= safeQuestions.length) {
+      const pct = safeQuestions.length > 0 ? Math.round((score / safeQuestions.length) * 100) : 0;
       setFinished(true);
+      onRecordQuizAttempt(pct);
     } else {
       setCurrentIdx((prev) => prev + 1);
       setSelectedOpt(null);
@@ -124,6 +132,43 @@ export function CoupleQuizSection({
               Manage Questions ({safeQuestions.length})
             </button>
           </div>
+        )}
+      </div>
+
+      <div className="mb-8 rounded-2xl bg-[#FFF5F7]/70 border border-[rgba(190,24,93,0.14)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="grid grid-cols-3 gap-6 sm:gap-10">
+          <div>
+            <div className="text-xs text-[#6E5B62]">Quiz Attempts</div>
+            <div className="font-display text-2xl sm:text-3xl font-semibold text-[#1F171A] tabular-nums mt-0.5">
+              {quizStats.attempts}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-[#6E5B62]">Average Score</div>
+            <div className="font-display text-2xl sm:text-3xl font-semibold text-[#BE185D] tabular-nums mt-0.5">
+              {quizStats.attempts > 0
+                ? `${Math.round(quizStats.totalScorePct / quizStats.attempts)}%`
+                : '—'}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-[#6E5B62]">Latest Score</div>
+            <div className="font-display text-2xl sm:text-3xl font-semibold text-[#1F171A] tabular-nums mt-0.5">
+              {quizStats.lastScorePct !== null ? `${quizStats.lastScorePct}%` : '—'}
+            </div>
+          </div>
+        </div>
+
+        {canManage && (
+          <button
+            type="button"
+            onClick={onResetQuizStats}
+            disabled={quizStats.attempts === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border border-[rgba(190,24,93,0.22)] bg-white text-[#1F171A] hover:bg-[#FCE7F3] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[#BE185D]" />
+            Reset Quiz History
+          </button>
         )}
       </div>
 

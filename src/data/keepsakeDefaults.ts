@@ -9,6 +9,25 @@ export function isAuthorizedAdminEmail(email: string | null | undefined): boolea
   return (AUTHORIZED_ADMIN_EMAILS as readonly string[]).includes(normalized);
 }
 
+export function resolveAssetUrl(src: string): string {
+  if (!src) return src;
+  if (
+    src.startsWith('data:') ||
+    src.startsWith('blob:') ||
+    src.startsWith('http://') ||
+    src.startsWith('https://')
+  ) {
+    return src;
+  }
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  if (normalizedBase !== '/' && src.startsWith(normalizedBase)) {
+    return src;
+  }
+  const cleanPath = src.startsWith('/') ? src.slice(1) : src;
+  return `${normalizedBase}${cleanPath}`;
+}
+
 export type MemoryCategory = 'Together' | 'Celebrations' | 'Portraits';
 
 export interface MemoryPhoto {
@@ -52,6 +71,72 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   revealNote: string;
+}
+
+export type LoveNoteColor = 'blush' | 'cream' | 'lavender' | 'peach' | 'mint';
+
+export interface LoveNote {
+  id: string;
+  authorEmail: string;
+  message: string;
+  color: LoveNoteColor;
+  dateLabel: string;
+}
+
+export type VideoSourceType = 'youtube' | 'url' | 'upload';
+
+export interface VideoMemory {
+  id: string;
+  title: string;
+  caption: string;
+  videoType: VideoSourceType;
+  videoUrl: string;
+  youtubeId: string;
+  dateLabel: string;
+}
+
+export interface QuizStats {
+  attempts: number;
+  totalScorePct: number;
+  lastScorePct: number | null;
+}
+
+export interface KeepsakePreferences {
+  heroMemoryId: string;
+  hiddenIds: string[];
+  songsCustomized: boolean;
+}
+
+export const DEFAULT_QUIZ_STATS: QuizStats = {
+  attempts: 0,
+  totalScorePct: 0,
+  lastScorePct: null,
+};
+
+export function extractYouTubeVideoId(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes('youtu.be')) {
+      const seg = parsed.pathname.split('/').filter(Boolean)[0];
+      return seg && /^[a-zA-Z0-9_-]{11}$/.test(seg) ? seg : null;
+    }
+    if (host.includes('youtube.com')) {
+      const v = parsed.searchParams.get('v');
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const idx = parts.findIndex((p) => p === 'shorts' || p === 'embed' || p === 'live');
+      if (idx >= 0 && parts[idx + 1] && /^[a-zA-Z0-9_-]{11}$/.test(parts[idx + 1])) {
+        return parts[idx + 1];
+      }
+    }
+  } catch {
+    // Ignore invalid URL parse
+  }
+  return null;
 }
 
 export type SwanShadeId = 'rose-blush' | 'sakura-pearl' | 'velvet-rose' | 'coral-petal';
@@ -526,5 +611,29 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     options: ['KISS', 'MINE', 'LOVE', 'SWAN'],
     correctIndex: 2,
     revealNote: 'LOVE—right beside the big red heart he holds!',
+  },
+];
+
+export const DEFAULT_LOVE_NOTES: LoveNote[] = [
+  {
+    id: 'wall-1',
+    authorEmail: 'yitnabereket18@gmail.com',
+    message: 'Every single day feels brighter knowing I get to share my life and laughs with you.',
+    color: 'blush',
+    dateLabel: 'From Yitna',
+  },
+  {
+    id: 'wall-2',
+    authorEmail: 'bruktawitwoubshet@gmail.com',
+    message: 'No matter how busy the week gets, you are always my calmest, sweetest place to land.',
+    color: 'cream',
+    dateLabel: 'From Bruktawit',
+  },
+  {
+    id: 'wall-3',
+    authorEmail: 'yitnabereket18@gmail.com',
+    message: 'Keep this pink swan close—whenever you miss me, open this wall and leave me a sticky note too.',
+    color: 'lavender',
+    dateLabel: 'Forever Yours',
   },
 ];

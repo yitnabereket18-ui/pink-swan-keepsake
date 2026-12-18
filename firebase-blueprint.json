@@ -214,6 +214,209 @@
         "revealNote",
         "createdAt"
       ]
+    },
+    "LoveNoteItem": {
+      "title": "LoveNoteItem",
+      "description": "A pastel sticky-note message or love confession posted by either admin on the Love Notes Wall.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "color": {
+          "type": "string",
+          "enum": ["blush", "cream", "lavender", "peach", "mint"],
+          "maxLength": 24
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "authorEmail",
+        "message",
+        "color",
+        "dateLabel",
+        "createdAt"
+      ]
+    },
+    "VideoMemoryItem": {
+      "title": "VideoMemoryItem",
+      "description": "A romantic video memory clip or YouTube video linked inside the keepsake.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "videoType": {
+          "type": "string",
+          "enum": ["youtube", "url", "upload"],
+          "maxLength": 16
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "youtubeId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "caption",
+        "videoType",
+        "videoUrl",
+        "youtubeId",
+        "dateLabel",
+        "createdAt"
+      ]
+    },
+    "SongTrackItem": {
+      "title": "SongTrackItem",
+      "description": "A custom YouTube background song configured for the keepsake music player.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videoId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "fallbackTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "videoId",
+        "url",
+        "fallbackTitle",
+        "subtitle",
+        "sortOrder",
+        "createdAt"
+      ]
+    },
+    "QuizStatsItem": {
+      "title": "QuizStatsItem",
+      "description": "Aggregated couple quiz attempts and average score tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attempts": {
+          "type": "number"
+        },
+        "totalScorePct": {
+          "type": "number"
+        },
+        "lastScorePct": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "attempts",
+        "totalScorePct",
+        "lastScorePct",
+        "updatedAt"
+      ]
+    },
+    "KeepsakePreferences": {
+      "title": "KeepsakePreferences",
+      "description": "Hero cover selection and hidden default item IDs synchronized between both admins.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "heroMemoryId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "hiddenIds": {
+          "type": "array",
+          "description": "Bounded list of hidden built-in item IDs (up to 150)."
+        },
+        "songsCustomized": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "heroMemoryId",
+        "hiddenIds",
+        "songsCustomized",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -236,6 +439,26 @@
     "/keepsakes/{keepsakeId}/quizQuestions/{questionId}": {
       "schema": { "$ref": "#/entities/QuizQuestionItem" },
       "description": "Couple quiz questions inside a keepsake."
+    },
+    "/keepsakes/{keepsakeId}/loveNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/LoveNoteItem" },
+      "description": "Pastel sticky notes and love confessions posted on the Love Notes Wall."
+    },
+    "/keepsakes/{keepsakeId}/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoMemoryItem" },
+      "description": "Romantic video memories inside a keepsake."
+    },
+    "/keepsakes/{keepsakeId}/songs/{songId}": {
+      "schema": { "$ref": "#/entities/SongTrackItem" },
+      "description": "Customizable background playlist tracks inside a keepsake."
+    },
+    "/keepsakes/{keepsakeId}/quizStats/{statId}": {
+      "schema": { "$ref": "#/entities/QuizStatsItem" },
+      "description": "Quiz attempt count and average score summary."
+    },
+    "/keepsakes/{keepsakeId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/KeepsakePreferences" },
+      "description": "Synchronized hero photo preference and hidden item state."
     }
   }
 }

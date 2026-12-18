@@ -1,19 +1,20 @@
-import { DEFAULT_YOUTUBE_TRACKS, MemoryPhoto, VoiceNote } from '../data/keepsakeDefaults';
+import { DEFAULT_YOUTUBE_TRACKS, MemoryPhoto, resolveAssetUrl, VoiceNote } from '../data/keepsakeDefaults';
 
 async function imageSrcToDataUrl(src: string): Promise<string> {
-  if (src.startsWith('data:')) return src;
+  const resolved = resolveAssetUrl(src);
+  if (resolved.startsWith('data:')) return resolved;
   try {
-    const res = await fetch(src);
-    if (!res.ok) return src;
+    const res = await fetch(resolved);
+    if (!res.ok) return resolved;
     const blob = await res.blob();
     return await new Promise<string>((resolve) => {
       const reader = new FileReader();
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : src);
-      reader.onerror = () => resolve(src);
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : resolved);
+      reader.onerror = () => resolve(resolved);
       reader.readAsDataURL(blob);
     });
   } catch {
-    return src;
+    return resolved;
   }
 }
 

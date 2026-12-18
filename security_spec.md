@@ -5,7 +5,7 @@ Only two verified email accounts are permitted to sign in and access any data in
 - `yitnabereket18@gmail.com` (Creator & Admin)
 - `bruktawitwoubshet@gmail.com` (Co-Admin)
 
-Both accounts possess **identical, unrestricted Admin privileges** to read, create, update, and delete records across `/keepsakes/{keepsakeId}` and all subcollections (`/memories`, `/voiceNotes`, `/dateIdeas`, `/quizQuestions`). All other email addresses are denied.
+Both accounts possess **identical, unrestricted Admin privileges** to read, create, update, and delete records across `/keepsakes/{keepsakeId}` and all subcollections (`/memories`, `/voiceNotes`, `/dateIdeas`, `/quizQuestions`, `/loveNotes`, `/videos`, `/songs`, `/quizStats`, `/preferences`). All other email addresses are denied.
 
 ## 2. Data Invariants
 1. Every document ID must satisfy `^[a-zA-Z0-9_\-]+$` (`1..128` chars).

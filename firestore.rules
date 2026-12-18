@@ -108,6 +108,62 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidLoveNote(data) {
+      return data.keys().hasAll(['ownerUid', 'authorEmail', 'message', 'color', 'dateLabel', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'authorEmail', 'message', 'color', 'dateLabel', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.authorEmail is string && data.authorEmail.size() >= 3 && data.authorEmail.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.color in ['blush', 'cream', 'lavender', 'peach', 'mint'] &&
+        data.dateLabel is string && data.dateLabel.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVideoMemory(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'caption', 'videoType', 'videoUrl', 'youtubeId', 'dateLabel', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'title', 'caption', 'videoType', 'videoUrl', 'youtubeId', 'dateLabel', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.caption is string && data.caption.size() <= 400 &&
+        data.videoType in ['youtube', 'url', 'upload'] &&
+        data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 850000 &&
+        data.youtubeId is string && data.youtubeId.size() <= 32 &&
+        data.dateLabel is string && data.dateLabel.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSongTrack(data) {
+      return data.keys().hasAll(['ownerUid', 'videoId', 'url', 'fallbackTitle', 'subtitle', 'sortOrder', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'videoId', 'url', 'fallbackTitle', 'subtitle', 'sortOrder', 'createdAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.videoId is string && data.videoId.size() >= 1 && data.videoId.size() <= 32 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 300 &&
+        data.fallbackTitle is string && data.fallbackTitle.size() >= 1 && data.fallbackTitle.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() <= 120 &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuizStats(data) {
+      return data.keys().hasAll(['ownerUid', 'attempts', 'totalScorePct', 'lastScorePct', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'attempts', 'totalScorePct', 'lastScorePct', 'updatedAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.attempts is number && data.attempts >= 0 && data.attempts <= 100000 &&
+        data.totalScorePct is number && data.totalScorePct >= 0 && data.totalScorePct <= 10000000 &&
+        data.lastScorePct is number && data.lastScorePct >= -1 && data.lastScorePct <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKeepsakePreferences(data) {
+      return data.keys().hasAll(['ownerUid', 'heroMemoryId', 'hiddenIds', 'songsCustomized', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'heroMemoryId', 'hiddenIds', 'songsCustomized', 'updatedAt']) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.heroMemoryId is string && data.heroMemoryId.size() <= 128 &&
+        data.hiddenIds is list && data.hiddenIds.size() <= 150 &&
+        data.songsCustomized is bool &&
+        data.updatedAt is timestamp;
+    }
+
     match /keepsakes/{keepsakeId} {
       allow get: if isValidId(keepsakeId) && isCoupleAdmin();
       allow list: if isCoupleAdmin();
@@ -205,6 +261,103 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().diff(existing()).affectedKeys().hasOnly(['question', 'options', 'correctIndex', 'revealNote']);
         allow delete: if isValidId(keepsakeId) && isValidId(questionId) && isCoupleAdmin();
+      }
+
+      match /loveNotes/{noteId} {
+        allow get: if isValidId(keepsakeId) && isValidId(noteId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(noteId) &&
+          isCoupleAdmin() &&
+          isValidLoveNote(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().authorEmail == request.auth.token.email.lower() &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(noteId) &&
+          isCoupleAdmin() &&
+          isValidLoveNote(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().authorEmail == existing().authorEmail &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['message', 'color', 'dateLabel']);
+        allow delete: if isValidId(keepsakeId) && isValidId(noteId) && isCoupleAdmin();
+      }
+
+      match /videos/{videoId} {
+        allow get: if isValidId(keepsakeId) && isValidId(videoId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(videoId) &&
+          isCoupleAdmin() &&
+          isValidVideoMemory(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(videoId) &&
+          isCoupleAdmin() &&
+          isValidVideoMemory(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'dateLabel']);
+        allow delete: if isValidId(keepsakeId) && isValidId(videoId) && isCoupleAdmin();
+      }
+
+      match /songs/{songId} {
+        allow get: if isValidId(keepsakeId) && isValidId(songId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(songId) &&
+          isCoupleAdmin() &&
+          isValidSongTrack(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(songId) &&
+          isCoupleAdmin() &&
+          isValidSongTrack(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fallbackTitle', 'subtitle', 'sortOrder']);
+        allow delete: if isValidId(keepsakeId) && isValidId(songId) && isCoupleAdmin();
+      }
+
+      match /quizStats/{statId} {
+        allow get: if isValidId(keepsakeId) && isValidId(statId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(statId) &&
+          isCoupleAdmin() &&
+          isValidQuizStats(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(statId) &&
+          isCoupleAdmin() &&
+          isValidQuizStats(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['attempts', 'totalScorePct', 'lastScorePct', 'updatedAt']);
+        allow delete: if isValidId(keepsakeId) && isValidId(statId) && isCoupleAdmin();
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(keepsakeId) && isValidId(prefId) && isCoupleAdmin();
+        allow list: if isValidId(keepsakeId) && isCoupleAdmin();
+        allow create: if isValidId(keepsakeId) &&
+          isValidId(prefId) &&
+          isCoupleAdmin() &&
+          isValidKeepsakePreferences(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(keepsakeId) &&
+          isValidId(prefId) &&
+          isCoupleAdmin() &&
+          isValidKeepsakePreferences(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['heroMemoryId', 'hiddenIds', 'songsCustomized', 'updatedAt']);
+        allow delete: if isValidId(keepsakeId) && isValidId(prefId) && isCoupleAdmin();
       }
     }
   }

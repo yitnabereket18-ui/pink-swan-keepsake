@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Square, Upload, Play, Pause, Trash2, Volume2, Edit3, Check } from 'lucide-react';
+import {
+  Mic,
+  Square,
+  Upload,
+  Play,
+  Pause,
+  Trash2,
+  Volume2,
+  Edit3,
+  Check,
+  ListMusic,
+  SkipForward,
+} from 'lucide-react';
 import { VoiceNote } from '../data/keepsakeDefaults';
 import { RomanticChimePlayer } from '../utils/audioSynth';
 
@@ -34,10 +46,18 @@ export function VoiceMailSection({
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [totalSec, setTotalSec] = useState(0);
+  const [isQueuePlaying, setIsQueuePlaying] = useState(false);
+  const [queueIndex, setQueueIndex] = useState(0);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const chimeRef = useRef<RomanticChimePlayer | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const voiceNotesRef = useRef<VoiceNote[]>(voiceNotes);
+  const queueActiveRef = useRef(false);
+
+  useEffect(() => {
+    voiceNotesRef.current = voiceNotes;
+  }, [voiceNotes]);
 
   // Recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -58,12 +78,19 @@ export function VoiceMailSection({
     setLetterDraft(loveLetter);
   }, [loveLetter]);
 
-  const stopAllPlayback = () => {
+  const stopAudioInstancesOnly = () => {
     if (audioElRef.current) {
+      audioElRef.current.onended = null;
       audioElRef.current.pause();
       audioElRef.current.currentTime = 0;
     }
     chimeRef.current?.stop();
+  };
+
+  const stopAllPlayback = () => {
+    queueActiveRef.current = false;
+    setIsQueuePlaying(false);
+    stopAudioInstancesOnly();
     setPlayingId(null);
     setElapsedSec(0);
   };
@@ -75,15 +102,11 @@ export function VoiceMailSection({
         window.clearInterval(recordTimerRef.current);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleTogglePlay = (voice: VoiceNote) => {
-    if (playingId === voice.id) {
-      stopAllPlayback();
-      return;
-    }
-
-    stopAllPlayback();
+  const playSingleVoice = (voice: VoiceNote, onFinished?: () => void) => {
+    stopAudioInstancesOnly();
     onVoicePlaybackStart(); // Pause background music so voice is clear
 
     if (voice.isSampleChime && !voice.audioDataUrl) {
@@ -99,12 +122,16 @@ export function VoiceMailSection({
         () => {
           setPlayingId(null);
           setElapsedSec(0);
+          onFinished?.();
         }
       );
       return;
     }
 
-    if (!voice.audioDataUrl) return;
+    if (!voice.audioDataUrl) {
+      onFinished?.();
+      return;
+    }
     if (!audioElRef.current) {
       audioElRef.current = new Audio();
     }
@@ -119,12 +146,61 @@ export function VoiceMailSection({
     audio.onended = () => {
       setPlayingId(null);
       setElapsedSec(0);
+      onFinished?.();
     };
     setTotalSec(voice.durationSec);
     setPlayingId(voice.id);
     audio.play().catch(() => {
       setPlayingId(null);
+      queueActiveRef.current = false;
+      setIsQueuePlaying(false);
     });
+  };
+
+  const playQueueAt = (index: number) => {
+    const list = voiceNotesRef.current;
+    if (!queueActiveRef.current || index >= list.length) {
+      stopAllPlayback();
+      return;
+    }
+    setQueueIndex(index);
+    const nextVoice = list[index];
+    playSingleVoice(nextVoice, () => {
+      if (queueActiveRef.current) {
+        playQueueAt(index + 1);
+      }
+    });
+  };
+
+  const handleTogglePlayAll = () => {
+    if (isQueuePlaying) {
+      stopAllPlayback();
+      return;
+    }
+    if (voiceNotes.length === 0) return;
+    queueActiveRef.current = true;
+    setIsQueuePlaying(true);
+    playQueueAt(0);
+  };
+
+  const handleSkipQueueNext = () => {
+    if (!isQueuePlaying) return;
+    const next = queueIndex + 1;
+    if (next >= voiceNotes.length) {
+      stopAllPlayback();
+    } else {
+      playQueueAt(next);
+    }
+  };
+
+  const handleTogglePlay = (voice: VoiceNote) => {
+    if (playingId === voice.id) {
+      stopAllPlayback();
+      return;
+    }
+    queueActiveRef.current = false;
+    setIsQueuePlaying(false);
+    playSingleVoice(voice);
   };
 
   const handleStartRecording = async () => {
@@ -241,16 +317,57 @@ export function VoiceMailSection({
       id="voice-mail"
       className="mx-auto max-w-6xl px-4 sm:px-6 py-12 lg:py-16 border-t border-[rgba(190,24,93,0.1)]"
     >
-      <div className="mb-10 max-w-2xl">
-        <p className="text-xs font-medium tracking-wide text-[#BE185D] mb-2">
-          Voice Mail &amp; Keepsake Letter
-        </p>
-        <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1F171A] text-balance">
-          Listen Whenever You Miss Me
-        </h2>
-        <p className="mt-3 text-base text-[#6E5B62] leading-relaxed">
-          Press play to hear a recorded voice message saved inside your pink swan key holder. Background music pauses automatically while a voice note plays.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div className="max-w-2xl">
+          <p className="text-xs font-medium tracking-wide text-[#BE185D] mb-2">
+            Voice Mail &amp; Keepsake Letter · {voiceNotes.length} {voiceNotes.length === 1 ? 'Message' : 'Messages'}
+          </p>
+          <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1F171A] text-balance">
+            Listen Whenever You Miss Me
+          </h2>
+          <p className="mt-3 text-base text-[#6E5B62] leading-relaxed">
+            Press play on any voice message, or play all notes back-to-back without lifting a finger. Background music pauses automatically while voices play.
+          </p>
+        </div>
+
+        {voiceNotes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleTogglePlayAll}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                isQueuePlaying
+                  ? 'bg-[#1F171A] text-white hover:bg-black'
+                  : 'bg-[#BE185D] text-white hover:bg-[#9D174D]'
+              }`}
+            >
+              {isQueuePlaying ? (
+                <>
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <span>
+                    Stop Queue ({queueIndex + 1}/{voiceNotes.length})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ListMusic className="w-4 h-4" />
+                  <span>Play All Voice Notes</span>
+                </>
+              )}
+            </button>
+
+            {isQueuePlaying && voiceNotes.length > 1 && (
+              <button
+                type="button"
+                onClick={handleSkipQueueNext}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-[rgba(190,24,93,0.24)] bg-white text-[#1F171A] hover:bg-[#FFF5F7] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <SkipForward className="w-3.5 h-3.5 text-[#BE185D]" />
+                <span>Next Note</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -264,7 +381,11 @@ export function VoiceMailSection({
             return (
               <div
                 key={voice.id}
-                className="bg-white border border-[rgba(190,24,93,0.14)] rounded-2xl p-5 sm:p-6 transition-colors"
+                className={`border rounded-2xl p-5 sm:p-6 transition-colors ${
+                  isPlaying
+                    ? 'bg-[#FFF5F7]/50 border-[#BE185D]'
+                    : 'bg-white border-[rgba(190,24,93,0.14)]'
+                }`}
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">

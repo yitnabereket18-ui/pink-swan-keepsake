@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Heart, ImagePlus, X, Edit3, Check } from 'lucide-react';
-import { MemoryCategory, MemoryPhoto } from '../data/keepsakeDefaults';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  ImagePlus,
+  X,
+  Edit3,
+  Check,
+  Trash2,
+  Star,
+} from 'lucide-react';
+import { MemoryCategory, MemoryPhoto, resolveAssetUrl } from '../data/keepsakeDefaults';
 
 interface MemoryGalleryProps {
   memories: MemoryPhoto[];
+  heroMemoryId?: string;
   readOnlyMode?: boolean;
   onAddMemory: (memory: MemoryPhoto) => void;
   onUpdateMemory: (id: string, patch: Partial<MemoryPhoto>) => void;
+  onDeleteMemory?: (id: string) => void;
+  onSetHeroMemory?: (id: string) => void;
 }
 
 const CATEGORIES: ('All' | MemoryCategory)[] = ['All', 'Together', 'Celebrations', 'Portraits'];
@@ -21,6 +34,7 @@ function ResilientImage({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const resolvedSrc = resolveAssetUrl(src);
 
   if (failed) {
     return (
@@ -35,7 +49,7 @@ function ResilientImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       loading="lazy"
@@ -47,9 +61,12 @@ function ResilientImage({
 
 export function MemoryGallery({
   memories,
+  heroMemoryId,
   readOnlyMode = false,
   onAddMemory,
   onUpdateMemory,
+  onDeleteMemory,
+  onSetHeroMemory,
 }: MemoryGalleryProps) {
   const [filter, setFilter] = useState<'All' | MemoryCategory>('All');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -210,6 +227,12 @@ export function MemoryGallery({
                 <span>{memory.dateLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span>{memory.category}</span>
+                {heroMemoryId === memory.id && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#BE185D]">Hero Cover</span>
+                  </>
+                )}
               </div>
               <h3 className="font-display text-xl font-semibold text-[#1F171A] leading-snug">
                 {memory.title}
@@ -320,14 +343,52 @@ export function MemoryGallery({
               </div>
 
               {!readOnlyMode && !editingCaption && (
-                <button
-                  type="button"
-                  onClick={() => setEditingCaption(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[rgba(190,24,93,0.2)] text-[#BE185D] hover:bg-[#FFF5F7] transition-colors shrink-0 cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Edit Caption
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onSetHeroMemory && (
+                    <button
+                      type="button"
+                      onClick={() => onSetHeroMemory(activePhoto.id)}
+                      disabled={heroMemoryId === activePhoto.id}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer disabled:cursor-default ${
+                        heroMemoryId === activePhoto.id
+                          ? 'border-[#BE185D] bg-[#FFF5F7] text-[#BE185D]'
+                          : 'border-[rgba(190,24,93,0.2)] text-[#1F171A] hover:bg-[#FFF5F7]'
+                      }`}
+                    >
+                      <Star
+                        className={`w-3.5 h-3.5 ${
+                          heroMemoryId === activePhoto.id ? 'fill-[#F472B6] text-[#BE185D]' : 'text-[#BE185D]'
+                        }`}
+                      />
+                      {heroMemoryId === activePhoto.id ? 'Hero Cover' : 'Set as Cover'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setEditingCaption(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[rgba(190,24,93,0.2)] text-[#BE185D] hover:bg-[#FFF5F7] transition-colors cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Edit Caption
+                  </button>
+
+                  {onDeleteMemory && memories.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetId = activePhoto.id;
+                        setLightboxIdx(null);
+                        onDeleteMemory(targetId);
+                      }}
+                      aria-label={`Delete ${activePhoto.title}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[rgba(190,24,93,0.2)] text-[#6E5B62] hover:text-[#BE185D] hover:bg-[#FFF5F7] transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>

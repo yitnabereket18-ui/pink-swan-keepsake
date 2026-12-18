@@ -1,15 +1,22 @@
 import {
   DEFAULT_DATE_IDEAS,
   DEFAULT_LOVE_LETTER,
+  DEFAULT_LOVE_NOTES,
   DEFAULT_MEMORIES,
   DEFAULT_QUIZ_QUESTIONS,
+  DEFAULT_QUIZ_STATS,
   DEFAULT_SWAN_CONFIG,
   DEFAULT_VOICE_NOTES,
+  DEFAULT_YOUTUBE_TRACKS,
   DateIdea,
+  LoveNote,
   MemoryPhoto,
   QuizQuestion,
+  QuizStats,
   SwanKeyHolderConfig,
+  VideoMemory,
   VoiceNote,
+  YouTubeTrack,
 } from '../data/keepsakeDefaults';
 
 export interface KeepsakeState {
@@ -21,6 +28,13 @@ export interface KeepsakeState {
   voiceNotes: VoiceNote[];
   dateIdeas: DateIdea[];
   quizQuestions: QuizQuestion[];
+  quizStats: QuizStats;
+  loveNotes: LoveNote[];
+  videos: VideoMemory[];
+  songs: YouTubeTrack[];
+  songsCustomized: boolean;
+  heroMemoryId: string;
+  hiddenIds: string[];
   swanConfig: SwanKeyHolderConfig;
 }
 
@@ -38,14 +52,29 @@ export const DEFAULT_KEEPSAKE_STATE: KeepsakeState = {
   voiceNotes: DEFAULT_VOICE_NOTES,
   dateIdeas: DEFAULT_DATE_IDEAS,
   quizQuestions: DEFAULT_QUIZ_QUESTIONS,
+  quizStats: DEFAULT_QUIZ_STATS,
+  loveNotes: DEFAULT_LOVE_NOTES,
+  videos: [],
+  songs: DEFAULT_YOUTUBE_TRACKS,
+  songsCustomized: false,
+  heroMemoryId: DEFAULT_MEMORIES[0].id,
+  hiddenIds: [],
   swanConfig: DEFAULT_SWAN_CONFIG,
 };
 
-function mergeMissingDefaultMemories(savedMemories?: MemoryPhoto[]): MemoryPhoto[] {
-  if (!savedMemories?.length) return DEFAULT_MEMORIES;
+function mergeMissingDefaultMemories(
+  savedMemories?: MemoryPhoto[],
+  hiddenIds: string[] = []
+): MemoryPhoto[] {
+  const hiddenSet = new Set(hiddenIds);
+  if (!savedMemories?.length) {
+    return DEFAULT_MEMORIES.filter((m) => !hiddenSet.has(m.id));
+  }
   const existingIds = new Set(savedMemories.map((m) => m.id));
-  const missingDefaults = DEFAULT_MEMORIES.filter((m) => !existingIds.has(m.id));
-  return [...savedMemories, ...missingDefaults];
+  const missingDefaults = DEFAULT_MEMORIES.filter(
+    (m) => !existingIds.has(m.id) && !hiddenSet.has(m.id)
+  );
+  return [...savedMemories.filter((m) => !hiddenSet.has(m.id)), ...missingDefaults];
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -79,15 +108,30 @@ export async function loadKeepsakeState(): Promise<KeepsakeState> {
           resolve(DEFAULT_KEEPSAKE_STATE);
           return;
         }
+        const hiddenIds = Array.isArray(saved.hiddenIds) ? saved.hiddenIds : [];
+        const hiddenSet = new Set(hiddenIds);
         resolve({
           coupleTitle: saved.coupleTitle ?? DEFAULT_KEEPSAKE_STATE.coupleTitle,
           subtitle: saved.subtitle ?? DEFAULT_KEEPSAKE_STATE.subtitle,
           loveLetter: saved.loveLetter ?? DEFAULT_KEEPSAKE_STATE.loveLetter,
           anniversaryDate: saved.anniversaryDate ?? DEFAULT_KEEPSAKE_STATE.anniversaryDate,
-          memories: mergeMissingDefaultMemories(saved.memories),
+          memories: mergeMissingDefaultMemories(saved.memories, hiddenIds),
           voiceNotes: saved.voiceNotes?.length ? saved.voiceNotes : DEFAULT_VOICE_NOTES,
-          dateIdeas: saved.dateIdeas?.length ? saved.dateIdeas : DEFAULT_DATE_IDEAS,
-          quizQuestions: saved.quizQuestions?.length ? saved.quizQuestions : DEFAULT_QUIZ_QUESTIONS,
+          dateIdeas: saved.dateIdeas?.length
+            ? saved.dateIdeas.filter((d) => !hiddenSet.has(d.id))
+            : DEFAULT_DATE_IDEAS.filter((d) => !hiddenSet.has(d.id)),
+          quizQuestions: saved.quizQuestions?.length
+            ? saved.quizQuestions.filter((q) => !hiddenSet.has(q.id))
+            : DEFAULT_QUIZ_QUESTIONS.filter((q) => !hiddenSet.has(q.id)),
+          quizStats: saved.quizStats ?? DEFAULT_QUIZ_STATS,
+          loveNotes: saved.loveNotes?.length
+            ? saved.loveNotes.filter((n) => !hiddenSet.has(n.id))
+            : DEFAULT_LOVE_NOTES.filter((n) => !hiddenSet.has(n.id)),
+          videos: Array.isArray(saved.videos) ? saved.videos : [],
+          songs: saved.songs?.length ? saved.songs : DEFAULT_YOUTUBE_TRACKS,
+          songsCustomized: Boolean(saved.songsCustomized),
+          heroMemoryId: saved.heroMemoryId ?? DEFAULT_MEMORIES[0].id,
+          hiddenIds,
           swanConfig: { ...DEFAULT_SWAN_CONFIG, ...(saved.swanConfig ?? {}) },
         });
       };
@@ -98,12 +142,20 @@ export async function loadKeepsakeState(): Promise<KeepsakeState> {
       const raw = localStorage.getItem(STATE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<KeepsakeState>;
+        const hiddenIds = Array.isArray(parsed.hiddenIds) ? parsed.hiddenIds : [];
         return {
           ...DEFAULT_KEEPSAKE_STATE,
           ...parsed,
-          memories: mergeMissingDefaultMemories(parsed.memories),
+          memories: mergeMissingDefaultMemories(parsed.memories, hiddenIds),
           dateIdeas: parsed.dateIdeas?.length ? parsed.dateIdeas : DEFAULT_DATE_IDEAS,
           quizQuestions: parsed.quizQuestions?.length ? parsed.quizQuestions : DEFAULT_QUIZ_QUESTIONS,
+          quizStats: parsed.quizStats ?? DEFAULT_QUIZ_STATS,
+          loveNotes: parsed.loveNotes?.length ? parsed.loveNotes : DEFAULT_LOVE_NOTES,
+          videos: Array.isArray(parsed.videos) ? parsed.videos : [],
+          songs: parsed.songs?.length ? parsed.songs : DEFAULT_YOUTUBE_TRACKS,
+          songsCustomized: Boolean(parsed.songsCustomized),
+          heroMemoryId: parsed.heroMemoryId ?? DEFAULT_MEMORIES[0].id,
+          hiddenIds,
           swanConfig: { ...DEFAULT_SWAN_CONFIG, ...(parsed.swanConfig ?? {}) },
         };
       }

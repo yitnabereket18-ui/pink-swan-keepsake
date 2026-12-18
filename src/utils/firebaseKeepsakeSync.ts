@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -14,10 +15,16 @@ import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
   DateIdea,
   isAuthorizedAdminEmail,
+  KeepsakePreferences,
+  LoveNote,
+  LoveNoteColor,
   MemoryPhoto,
   QuizQuestion,
+  QuizStats,
   SwanKeyHolderConfig,
+  VideoMemory,
   VoiceNote,
+  YouTubeTrack,
 } from '../data/keepsakeDefaults';
 
 export interface CloudKeepsakeDoc {
@@ -197,6 +204,16 @@ export async function saveCloudMemory(keepsakeId: string, memory: MemoryPhoto): 
   }
 }
 
+export async function deleteCloudMemory(keepsakeId: string, memoryId: string): Promise<void> {
+  const safeId = memoryId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/memories/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'keepsakes', keepsakeId, 'memories', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function fetchCloudVoiceNotes(keepsakeId: string): Promise<VoiceNote[]> {
   const path = `keepsakes/${keepsakeId}/voiceNotes`;
   try {
@@ -350,4 +367,428 @@ export async function deleteCloudQuizQuestion(
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+const VALID_LOVE_NOTE_COLORS: readonly LoveNoteColor[] = [
+  'blush',
+  'cream',
+  'lavender',
+  'peach',
+  'mint',
+];
+
+export async function fetchCloudLoveNotes(keepsakeId: string): Promise<LoveNote[]> {
+  const path = `keepsakes/${keepsakeId}/loveNotes`;
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(80)));
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const color = VALID_LOVE_NOTE_COLORS.includes(data.color)
+        ? (data.color as LoveNoteColor)
+        : 'blush';
+      return {
+        id: d.id,
+        authorEmail: data.authorEmail || '',
+        message: data.message || '',
+        color,
+        dateLabel: data.dateLabel || '',
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveCloudLoveNote(keepsakeId: string, note: LoveNote): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.email || !isAuthorizedAdminEmail(user.email)) return;
+  const safeId = note.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/loveNotes/${safeId}`;
+  const validColor: LoveNoteColor = VALID_LOVE_NOTE_COLORS.includes(note.color)
+    ? note.color
+    : 'blush';
+  try {
+    await setDoc(doc(db, 'keepsakes', keepsakeId, 'loveNotes', safeId), {
+      ownerUid: user.uid,
+      authorEmail: user.email.toLowerCase(),
+      message: (note.message || 'Thinking of you').slice(0, 500),
+      color: validColor,
+      dateLabel: (note.dateLabel || 'Today').slice(0, 60),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCloudLoveNote(keepsakeId: string, noteId: string): Promise<void> {
+  const safeId = noteId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/loveNotes/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'keepsakes', keepsakeId, 'loveNotes', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudVideo(keepsakeId: string, video: VideoMemory): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isAuthorizedAdminEmail(user.email)) return;
+  if (video.videoUrl.length > 840000) {
+    throw new Error('Video data exceeds 840KB cloud limit. Use a YouTube link or smaller clip.');
+  }
+  const safeId = video.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/videos/${safeId}`;
+  try {
+    await setDoc(doc(db, 'keepsakes', keepsakeId, 'videos', safeId), {
+      ownerUid: user.uid,
+      title: (video.title || 'Our Special Video').slice(0, 120),
+      caption: (video.caption || '').slice(0, 400),
+      videoType: video.videoType,
+      videoUrl: video.videoUrl.slice(0, 840000),
+      youtubeId: (video.youtubeId || '').slice(0, 32),
+      dateLabel: (video.dateLabel || 'Video Keepsake').slice(0, 60),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCloudVideo(keepsakeId: string, videoId: string): Promise<void> {
+  const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/videos/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'keepsakes', keepsakeId, 'videos', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudSong(
+  keepsakeId: string,
+  song: YouTubeTrack,
+  sortOrder: number
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isAuthorizedAdminEmail(user.email)) return;
+  const safeId = song.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/songs/${safeId}`;
+  try {
+    await setDoc(doc(db, 'keepsakes', keepsakeId, 'songs', safeId), {
+      ownerUid: user.uid,
+      videoId: song.videoId.slice(0, 32),
+      url: song.url.slice(0, 300),
+      fallbackTitle: (song.fallbackTitle || 'Our Song').slice(0, 120),
+      subtitle: (song.subtitle || 'Custom Song').slice(0, 120),
+      sortOrder: Math.max(0, Math.min(500, sortOrder)),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCloudSong(keepsakeId: string, songId: string): Promise<void> {
+  const safeId = songId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `keepsakes/${keepsakeId}/songs/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'keepsakes', keepsakeId, 'songs', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudQuizStats(keepsakeId: string, stats: QuizStats): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isAuthorizedAdminEmail(user.email)) return;
+  const path = `keepsakes/${keepsakeId}/quizStats/summary`;
+  try {
+    await setDoc(doc(db, 'keepsakes', keepsakeId, 'quizStats', 'summary'), {
+      ownerUid: user.uid,
+      attempts: Math.max(0, Math.min(100000, Math.round(stats.attempts))),
+      totalScorePct: Math.max(0, Math.min(10000000, Math.round(stats.totalScorePct))),
+      lastScorePct: stats.lastScorePct === null ? -1 : Math.max(0, Math.min(100, Math.round(stats.lastScorePct))),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveCloudPreferences(
+  keepsakeId: string,
+  prefs: KeepsakePreferences
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isAuthorizedAdminEmail(user.email)) return;
+  const path = `keepsakes/${keepsakeId}/preferences/main`;
+  const safeHidden = prefs.hiddenIds.slice(0, 150).map((id) => String(id).slice(0, 128));
+  try {
+    await setDoc(doc(db, 'keepsakes', keepsakeId, 'preferences', 'main'), {
+      ownerUid: user.uid,
+      heroMemoryId: (prefs.heroMemoryId || '').slice(0, 128),
+      hiddenIds: safeHidden,
+      songsCustomized: Boolean(prefs.songsCustomized),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface LiveKeepsakeCallbacks {
+  onMainDoc: (docData: CloudKeepsakeDoc) => void;
+  onMemories: (items: MemoryPhoto[]) => void;
+  onVoiceNotes: (items: VoiceNote[]) => void;
+  onDateIdeas: (items: DateIdea[]) => void;
+  onQuizQuestions: (items: QuizQuestion[]) => void;
+  onLoveNotes: (items: LoveNote[]) => void;
+  onVideos: (items: VideoMemory[]) => void;
+  onSongs: (items: YouTubeTrack[]) => void;
+  onQuizStats: (stats: QuizStats) => void;
+  onPreferences: (prefs: KeepsakePreferences) => void;
+  onError?: (err: Error) => void;
+}
+
+export function subscribeToKeepsakePortal(
+  keepsakeId: string,
+  callbacks: LiveKeepsakeCallbacks
+): () => void {
+  const unsubs: (() => void)[] = [];
+
+  const reportErr = (err: unknown, op: OperationType, path: string) => {
+    try {
+      handleFirestoreError(err, op, path);
+    } catch (wrapped) {
+      callbacks.onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+    }
+  };
+
+  const mainPath = `keepsakes/${keepsakeId}`;
+  unsubs.push(
+    onSnapshot(
+      doc(db, 'keepsakes', keepsakeId),
+      (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        callbacks.onMainDoc({
+          id: snap.id,
+          ownerUid: d.ownerUid,
+          ownerEmail: d.ownerEmail,
+          coupleTitle: d.coupleTitle,
+          subtitle: d.subtitle,
+          loveLetter: d.loveLetter,
+          anniversaryDate: d.anniversaryDate,
+          swanConfig: d.swanConfig,
+          isAdmin: true,
+        });
+      },
+      (err) => reportErr(err, OperationType.GET, mainPath)
+    )
+  );
+
+  const memPath = `keepsakes/${keepsakeId}/memories`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, memPath), limit(60)),
+      (snap) => {
+        callbacks.onMemories(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              src: data.src,
+              title: data.title,
+              caption: data.caption,
+              dateLabel: data.dateLabel,
+              category: data.category,
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, memPath)
+    )
+  );
+
+  const voicePath = `keepsakes/${keepsakeId}/voiceNotes`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, voicePath), limit(30)),
+      (snap) => {
+        callbacks.onVoiceNotes(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: data.title,
+              note: data.note,
+              recordedAt: data.recordedAt,
+              durationSec: data.durationSec,
+              audioDataUrl: data.audioDataUrl,
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, voicePath)
+    )
+  );
+
+  const datePath = `keepsakes/${keepsakeId}/dateIdeas`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, datePath), limit(60)),
+      (snap) => {
+        callbacks.onDateIdeas(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: data.title,
+              category: data.category,
+              note: data.note,
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, datePath)
+    )
+  );
+
+  const quizPath = `keepsakes/${keepsakeId}/quizQuestions`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, quizPath), limit(60)),
+      (snap) => {
+        callbacks.onQuizQuestions(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              question: data.question,
+              options: Array.isArray(data.options) ? data.options : [],
+              correctIndex: Number(data.correctIndex) || 0,
+              revealNote: data.revealNote || '',
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, quizPath)
+    )
+  );
+
+  const notesPath = `keepsakes/${keepsakeId}/loveNotes`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, notesPath), limit(80)),
+      (snap) => {
+        callbacks.onLoveNotes(
+          snap.docs.map((d) => {
+            const data = d.data();
+            const color = VALID_LOVE_NOTE_COLORS.includes(data.color)
+              ? (data.color as LoveNoteColor)
+              : 'blush';
+            return {
+              id: d.id,
+              authorEmail: data.authorEmail || '',
+              message: data.message || '',
+              color,
+              dateLabel: data.dateLabel || '',
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, notesPath)
+    )
+  );
+
+  const videosPath = `keepsakes/${keepsakeId}/videos`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, videosPath), limit(30)),
+      (snap) => {
+        callbacks.onVideos(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: data.title || 'Our Special Video',
+              caption: data.caption || '',
+              videoType: data.videoType || 'youtube',
+              videoUrl: data.videoUrl || '',
+              youtubeId: data.youtubeId || '',
+              dateLabel: data.dateLabel || 'Video Keepsake',
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, videosPath)
+    )
+  );
+
+  const songsPath = `keepsakes/${keepsakeId}/songs`;
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, songsPath), limit(40)),
+      (snap) => {
+        const sorted = [...snap.docs].sort(
+          (a, b) => (Number(a.data().sortOrder) || 0) - (Number(b.data().sortOrder) || 0)
+        );
+        callbacks.onSongs(
+          sorted.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              videoId: data.videoId,
+              url: data.url,
+              fallbackTitle: data.fallbackTitle,
+              subtitle: data.subtitle,
+            };
+          })
+        );
+      },
+      (err) => reportErr(err, OperationType.LIST, songsPath)
+    )
+  );
+
+  const statsPath = `keepsakes/${keepsakeId}/quizStats/summary`;
+  unsubs.push(
+    onSnapshot(
+      doc(db, 'keepsakes', keepsakeId, 'quizStats', 'summary'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        callbacks.onQuizStats({
+          attempts: Number(data.attempts) || 0,
+          totalScorePct: Number(data.totalScorePct) || 0,
+          lastScorePct:
+            typeof data.lastScorePct === 'number' && data.lastScorePct >= 0
+              ? data.lastScorePct
+              : null,
+        });
+      },
+      (err) => reportErr(err, OperationType.GET, statsPath)
+    )
+  );
+
+  const prefPath = `keepsakes/${keepsakeId}/preferences/main`;
+  unsubs.push(
+    onSnapshot(
+      doc(db, 'keepsakes', keepsakeId, 'preferences', 'main'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        callbacks.onPreferences({
+          heroMemoryId: data.heroMemoryId || '',
+          hiddenIds: Array.isArray(data.hiddenIds) ? data.hiddenIds : [],
+          songsCustomized: Boolean(data.songsCustomized),
+        });
+      },
+      (err) => reportErr(err, OperationType.GET, prefPath)
+    )
+  );
+
+  return () => {
+    unsubs.forEach((u) => u());
+  };
 }
